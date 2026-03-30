@@ -27,11 +27,6 @@ from torch.optim.lr_scheduler import CosineAnnealingLR
 
 from enhancement.models.enhancement_net import EnhancementNet
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-print(f"Device: {device}")
-if device.type == "cuda":
-    print(f"GPU: {torch.cuda.get_device_name(0)}")
-
 
 # ── Dataset ───────────────────────────────────────────────────────────────────
 
@@ -74,92 +69,108 @@ class EnhancementDataset(Dataset):
 
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--target",       required=True,
-                    help="Target subfolder name, e.g. target_clahe")
-parser.add_argument("--out",          required=True,
-                    help="Output .pth path, e.g. enhancement/model_clahe.pth")
-parser.add_argument("--epochs",       type=int,   default=50)
-parser.add_argument("--batch_size",   type=int,   default=64)
-parser.add_argument("--lr",           type=float, default=0.01)
-parser.add_argument("--warmup_iters", type=int,   default=500)
-parser.add_argument("--num_workers",  type=int,   default=4)
-args = parser.parse_args()
+def get_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--target",       required=True,
+                        help="Target subfolder name, e.g. target_clahe")
+    parser.add_argument("--out",          required=True,
+                        help="Output .pth path, e.g. enhancement/model_clahe.pth")
+    parser.add_argument("--epochs",       type=int,   default=50)
+    parser.add_argument("--batch_size",   type=int,   default=64)
+    parser.add_argument("--lr",           type=float, default=0.01)
+    parser.add_argument("--warmup_iters", type=int,   default=500)
+    parser.add_argument("--num_workers",  type=int,   default=4)
+    return parser.parse_args()
 
-input_dir  = "enhancement/dataset/input"
-target_dir = os.path.join("enhancement/dataset", args.target)
 
-dataset = EnhancementDataset(input_dir, target_dir)
-val_size = max(1, int(len(dataset) * 0.1))
-train_ds, val_ds = torch.utils.data.random_split(
-    dataset, [len(dataset) - val_size, val_size],
-    generator=torch.Generator().manual_seed(42)
-)
+# ── Main ──────────────────────────────────────────────────────────────────────
 
-train_loader = DataLoader(train_ds, batch_size=args.batch_size,
-                          shuffle=True, num_workers=args.num_workers,
-                          pin_memory=(device.type == "cuda"))
-val_loader   = DataLoader(val_ds,   batch_size=args.batch_size,
-                          shuffle=False, num_workers=args.num_workers,
-                          pin_memory=(device.type == "cuda"))
+def main():
+    args = get_args()
 
-print(f"Train: {len(train_ds)} | Val: {len(val_ds)}")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Device: {device}")
+    if device.type == "cuda":
+        print(f"GPU: {torch.cuda.get_device_name(0)}")
 
-# ── Model ─────────────────────────────────────────────────────────────────────
+    input_dir  = "enhancement/dataset/input"
+    target_dir = os.path.join("enhancement/dataset", args.target)
 
-model     = EnhancementNet().to(device)
-criterion = nn.MSELoss()
+    dataset = EnhancementDataset(input_dir, target_dir)
+    val_size = max(1, int(len(dataset) * 0.1))
+    train_ds, val_ds = torch.utils.data.random_split(
+        dataset, [len(dataset) - val_size, val_size],
+        generator=torch.Generator().manual_seed(42)
+    )
 
-# paper Section IV-E: SGD, lr=0.01, momentum=0.9, weight_decay=0.0001
-optimizer = optim.SGD(model.parameters(), lr=args.lr,
-                      momentum=0.9, weight_decay=0.0001)
-scheduler = CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=1e-5)
+    train_loader = DataLoader(train_ds, batch_size=args.batch_size,
+                              shuffle=True, num_workers=args.num_workers,
+                              pin_memory=(device.type == "cuda"))
+    val_loader   = DataLoader(val_ds,   batch_size=args.batch_size,
+                              shuffle=False, num_workers=args.num_workers,
+                              pin_memory=(device.type == "cuda"))
 
-warmup_start = args.lr / 3.0
-total_iters  = 0
+    print(f"Train: {len(train_ds)} | Val: {len(val_ds)}")
 
-def apply_warmup(it):
-    if it >= args.warmup_iters: return
-    lr = warmup_start + (args.lr - warmup_start) * it / args.warmup_iters
-    for pg in optimizer.param_groups: pg["lr"] = lr
+    # ── Model ─────────────────────────────────────────────────────────────────
 
-# ── Training loop ─────────────────────────────────────────────────────────────
+    model     = EnhancementNet().to(device)
+    criterion = nn.MSELoss()
 
-best_val = float("inf")
-os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    # paper Section IV-E: SGD, lr=0.01, momentum=0.9, weight_decay=0.0001
+    optimizer = optim.SGD(model.parameters(), lr=args.lr,
+                          momentum=0.9, weight_decay=0.0001)
+    scheduler = CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=1e-5)
 
-for epoch in range(args.epochs):
+    warmup_start = args.lr / 3.0
+    total_iters  = 0
 
-    model.train()
-    train_loss = 0.0
-    for x, y in train_loader:
-        apply_warmup(total_iters)
-        x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
-        loss  = criterion(model(x), y)
-        optimizer.zero_grad(set_to_none=True)
-        loss.backward()
-        optimizer.step()
-        train_loss  += loss.item()
-        total_iters += 1
+    def apply_warmup(it):
+        if it >= args.warmup_iters: return
+        lr = warmup_start + (args.lr - warmup_start) * it / args.warmup_iters
+        for pg in optimizer.param_groups: pg["lr"] = lr
 
-    if total_iters >= args.warmup_iters:
-        scheduler.step()
+    # ── Training loop ─────────────────────────────────────────────────────────
 
-    model.eval()
-    val_loss = 0.0
-    with torch.no_grad():
-        for x, y in val_loader:
+    best_val = float("inf")
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+
+    for epoch in range(args.epochs):
+
+        model.train()
+        train_loss = 0.0
+        for x, y in train_loader:
+            apply_warmup(total_iters)
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
-            val_loss += criterion(model(x), y).item()
+            loss  = criterion(model(x), y)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            optimizer.step()
+            train_loss  += loss.item()
+            total_iters += 1
 
-    avg_t = train_loss / len(train_loader)
-    avg_v = val_loss   / len(val_loader)
-    lr_now = optimizer.param_groups[0]["lr"]
-    print(f"Epoch {epoch:3d}  train={avg_t:.5f}  val={avg_v:.5f}  lr={lr_now:.6f}")
+        if total_iters >= args.warmup_iters:
+            scheduler.step()
 
-    if avg_v < best_val:
-        best_val = avg_v
-        torch.save(model.state_dict(), args.out)
-        print(f"  -> saved best ({best_val:.5f})")
+        model.eval()
+        val_loss = 0.0
+        with torch.no_grad():
+            for x, y in val_loader:
+                x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+                val_loss += criterion(model(x), y).item()
 
-print(f"\nDone. Best val loss: {best_val:.5f} | Saved: {args.out}")
+        avg_t = train_loss / len(train_loader)
+        avg_v = val_loss   / len(val_loader)
+        lr_now = optimizer.param_groups[0]["lr"]
+        print(f"Epoch {epoch:3d}  train={avg_t:.5f}  val={avg_v:.5f}  lr={lr_now:.6f}")
+
+        if avg_v < best_val:
+            best_val = avg_v
+            torch.save(model.state_dict(), args.out)
+            print(f"  -> saved best ({best_val:.5f})")
+
+    print(f"\nDone. Best val loss: {best_val:.5f} | Saved: {args.out}")
+
+
+if __name__ == "__main__":
+    main()
