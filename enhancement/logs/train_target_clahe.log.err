@@ -1,15 +1,28 @@
 Traceback (most recent call last):
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "D:\exdark_impl\exdark_impl\enhancement\train_enhancement.py", line 176, in <module>
-    main()
-  File "D:\exdark_impl\exdark_impl\enhancement\train_enhancement.py", line 147, in main
-    loss.backward()
-  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\_tensor.py", line 581, in backward
-    torch.autograd.backward(
-  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\autograd\__init__.py", line 347, in backward
-    _engine_run_backward(
-  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\autograd\graph.py", line 825, in _engine_run_backward
-    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\exdark_impl\exdark_impl\enhancement\train_enhancement.py", line 20, in <module>
+    import torch
+  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\__init__.py", line 2475, in <module>
+    from torch import (
+  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\export\__init__.py", line 28, in <module>
+    from torch.fx.passes.infra.pass_base import PassResult
+  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\fx\passes\__init__.py", line 1, in <module>
+    from . import graph_drawer
+  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\fx\passes\graph_drawer.py", line 13, in <module>
+    from torch.fx.passes.shape_prop import TensorMetadata
+  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\fx\passes\shape_prop.py", line 12, in <module>
+    from torch._subclasses.meta_utils import is_sparse_any
+  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\_subclasses\__init__.py", line 2, in <module>
+    from torch._subclasses.fake_tensor import (
+  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\_subclasses\fake_tensor.py", line 65, in <module>
+    from ._fake_tensor_utils import _CacheKeyState, _PySymInputStub, _SymIntOutputStub
+  File "D:\exdark_impl\exdark_impl\venv-w\Lib\site-packages\torch\_subclasses\_fake_tensor_utils.py", line 8, in <module>
+    from torch.fx.experimental.sym_node import SymNode
+  File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 936, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1032, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1130, in get_data
 KeyboardInterrupt

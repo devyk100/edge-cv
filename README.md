@@ -86,6 +86,10 @@ Each learns to simulate one filter using U-Net + dynamic filter + exposure map.
 bash enhancement/train_all.sh
 ```
 
+```powershell
+.\enhancement\train_all.ps1
+```
+
 Or train individually:
 ```bash
 python3 enhancement/train_enhancement.py --target target_clahe    --out enhancement/model_clahe.pth
